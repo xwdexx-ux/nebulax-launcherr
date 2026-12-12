@@ -233,6 +233,11 @@ async function play({ ram, java }) {
   await download(`https://meta.fabricmc.net/v2/versions/loader/${MC}/${loader}/profile/json`,
     path.join(root(), 'versions', id, `${id}.json`));
   const mods = path.join(root(), 'mods');
+  try {
+    for (const f of fs.readdirSync(mods)) {
+      if (/^opt-.*\.jar$/i.test(f)) fs.rmSync(path.join(mods, f), { force: true });
+    }
+  } catch (e) { /* mods folder does not exist yet */ }
   const enc = encodeURIComponent(FAPI);
   await download(`https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${enc}/fabric-api-${enc}.jar`,
     path.join(mods, `fabric-api-${FAPI}.jar`));
