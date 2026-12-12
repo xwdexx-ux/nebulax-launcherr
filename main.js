@@ -1,16 +1,34 @@
-const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const { Client } = require('minecraft-launcher-core');
-const { Auth } = require('msmc');
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFile } = require('child_process');
 
 // репозиторий мода (должен быть публичным)
 const REPO = 'xwdexx-ux/nebulax.pro';
 const MC = '1.21.11', LOADER = '0.18.1', FAPI = '0.141.3+1.21.11';
-let win, mc = null, busy = false;
+let win, currentNick = null, busy = false;
+
 const root = () => path.join(app.getPath('appData'), '.nebulax');
-const tokenFile = () => path.join(app.getPath('userData'), 'token.bin');
+const accountsFile = () => path.join(app.getPath('userData'), 'accounts.json');
 const status = (text, pct) => win && !win.isDestroyed() && win.webContents.send('status', { text, pct });
+
+function offlineUuid(name) {
+  const md5 = crypto.createHash('md5').update(`OfflinePlayer:${name}`, 'utf8').digest();
+  md5[6] = (md5[6] & 0x0f) | 0x30;
+  md5[8] = (md5[8] & 0x3f) | 0x80;
+  const hex = md5.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function offlineAuth(name) {
+  return {
+    access_token: '0',
+    client_token: '0',
+    uuid: offlineUuid(name),
+    name,
+    user_properties: '{}'
+  };
+}
 
 async function download(url, file) {
   if (fs.existsSync(file)) return;
@@ -21,36 +39,70 @@ async function download(url, file) {
   fs.renameSync(file + '.part', file);
 }
 
-// аккаунты лежат в одном зашифрованном файле: { current, list: { ник: токен } }
-function load() {
-  try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(tokenFile()))); }
-  catch { return { current: null, list: {} }; }
+function loadDb() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(accountsFile(), 'utf8'));
+    return {
+      current: typeof raw.current === 'string' ? raw.current : null,
+      names: Array.isArray(raw.names) ? raw.names : []
+    };
+  } catch {
+    return { current: null, names: [] };
+  }
 }
-function store(db) {
-  if (safeStorage.isEncryptionAvailable())
-    fs.writeFileSync(tokenFile(), safeStorage.encryptString(JSON.stringify(db)));
-}
-const view = () => ({ current: mc ? mc.mclc().name : null, names: Object.keys(load().list) });
 
-async function use(xbox) {
-  mc = await xbox.getMinecraft();
-  const db = load(), name = mc.mclc().name;
-  db.list[name] = xbox.save();
+function saveDb(db) {
+  fs.mkdirSync(path.dirname(accountsFile()), { recursive: true });
+  fs.writeFileSync(accountsFile(), JSON.stringify(db, null, 2), 'utf8');
+}
+
+const view = () => {
+  const db = loadDb();
+  return { current: currentNick, names: db.names };
+};
+
+function restore() {
+  const db = loadDb();
+  currentNick = db.current && db.names.includes(db.current) ? db.current : (db.names[0] || null);
+  return { current: currentNick, names: db.names };
+}
+
+function pick(name) {
+  const db = loadDb();
+  if (!name || !db.names.includes(name)) {
+    currentNick = null;
+    db.current = null;
+    saveDb(db);
+    return view();
+  }
+  currentNick = name;
   db.current = name;
-  store(db);
-  return { current: name, names: Object.keys(db.list) };
+  saveDb(db);
+  return { current: currentNick, names: db.names };
 }
-async function pick(name) {
-  const db = load();
-  if (!db.list[name]) return view();
-  return use(await new Auth('select_account').refresh(db.list[name]));
+
+function addNick(rawNick) {
+  const nick = String(rawNick || '').trim();
+  if (!/^[a-zA-Z0-9_]{2,16}$/.test(nick)) {
+    throw new Error('Ник должен быть от 2 до 16 символов (латиница, цифры, _)');
+  }
+  const db = loadDb();
+  if (!db.names.includes(nick)) db.names.push(nick);
+  db.current = nick;
+  currentNick = nick;
+  saveDb(db);
+  return { current: currentNick, names: db.names };
 }
-const add = async () => use(await new Auth('select_account').launch('electron'));
-function remove() {
-  const db = load();
-  if (mc) delete db.list[mc.mclc().name];
-  mc = null; db.current = null; store(db);
-  return view();
+
+function removeNick() {
+  const db = loadDb();
+  if (currentNick) {
+    db.names = db.names.filter((n) => n !== currentNick);
+  }
+  currentNick = db.names[0] || null;
+  db.current = currentNick;
+  saveDb(db);
+  return { current: currentNick, names: db.names };
 }
 
 function checkJava(java) {
@@ -61,7 +113,6 @@ function checkJava(java) {
   }));
 }
 
-// берёт jar из последнего релиза на GitHub, если он новее скачанного
 async function updateMod(mods) {
   status('Проверяю обновления', 0);
   const jar = path.join(mods, 'nebulax.jar'), mark = path.join(root(), 'nebulax.version');
@@ -83,7 +134,7 @@ async function updateMod(mods) {
 }
 
 async function play({ ram, java }) {
-  if (!mc) throw new Error('Сначала войди в аккаунт Microsoft');
+  if (!currentNick) throw new Error('Сначала введи ник');
   const javaPath = java || 'java';
   await checkJava(javaPath);
   status('Ставлю Fabric', 0);
@@ -101,19 +152,25 @@ async function play({ ram, java }) {
   client.on('debug', (m) => { last = String(m); });
   client.on('progress', (p) => status('Скачиваю игру: ' + p.type, p.total ? p.task / p.total * 100 : 0));
   client.on('data', () => status('Игра запущена', 100));
-  client.on('close', (code) => { busy = false; status(code ? `Игра закрылась с ошибкой ${code}` : 'Готово к запуску', 0); win.show(); });
+  client.on('close', (code) => {
+    busy = false;
+    status(code ? `Игра закрылась с ошибкой ${code}` : 'Готово к запуску', 0);
+    win && !win.isDestroyed() && win.show();
+  });
   const proc = await client.launch({
-    authorization: mc.mclc(), root: root(), javaPath,
+    authorization: offlineAuth(currentNick),
+    root: root(),
+    javaPath,
     version: { number: MC, type: 'release', custom: id },
     memory: { max: `${ram}G`, min: '1G' }
   });
   if (!proc) throw new Error('Запуск не удался: ' + last);
 }
 
-ipcMain.handle('restore', () => pick(load().current).catch(view));
+ipcMain.handle('restore', restore);
 ipcMain.handle('pick', (_, name) => pick(name));
-ipcMain.handle('login', add);
-ipcMain.handle('logout', remove);
+ipcMain.handle('login', (_, nick) => addNick(nick));
+ipcMain.handle('logout', removeNick);
 ipcMain.handle('play', async (_, opts) => {
   if (busy) return;
   busy = true;
@@ -121,8 +178,15 @@ ipcMain.handle('play', async (_, opts) => {
 });
 
 app.whenReady().then(() => {
-  win = new BrowserWindow({ width: 1000, height: 640, useContentSize: true, resizable: false, autoHideMenuBar: true,
-    backgroundColor: '#120F1C', webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+  win = new BrowserWindow({
+    width: 1000,
+    height: 640,
+    useContentSize: true,
+    resizable: false,
+    autoHideMenuBar: true,
+    backgroundColor: '#120F1C',
+    webPreferences: { preload: path.join(__dirname, 'preload.js') }
+  });
   win.loadFile('index.html');
 });
 app.on('window-all-closed', () => app.quit());
