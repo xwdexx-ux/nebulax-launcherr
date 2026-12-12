@@ -267,6 +267,8 @@ ipcMain.handle('restore', restore);
 ipcMain.handle('pick', (_, name) => pick(name));
 ipcMain.handle('login', (_, nick) => addNick(nick));
 ipcMain.handle('logout', removeNick);
+ipcMain.handle('winmin', () => win && win.minimize());
+ipcMain.handle('winclose', () => win && win.close());
 ipcMain.handle('play', async (_, opts) => {
   if (busy) return;
   busy = true;
@@ -279,6 +281,7 @@ app.whenReady().then(() => {
     height: 640,
     useContentSize: true,
     resizable: false,
+    frame: false,
     autoHideMenuBar: true,
     backgroundColor: '#120F1C',
     webPreferences: { preload: path.join(__dirname, 'preload.js') }

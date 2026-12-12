@@ -1,93 +1,155 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Nebulax</title><style>
 @font-face{font-family:ui;src:url(opensans.ttf)}
+:root{--bg:#0d0c13;--side:#100e17;--card:#171420;--card2:#1d1a29;--line:#25212f;--txt:#eceaf4;--mut:#8c87a0;--acc:#7c4be0;--acc2:#a675ff}
 *{box-sizing:border-box;margin:0;font-family:ui,sans-serif}
-body{width:100vw;height:100vh;display:grid;grid-template:1fr 92px/200px 1fr;background:#14121b;color:#eceaf4;overflow:hidden;user-select:none;font-size:13px}
-nav{background:#100e16;border-right:1px solid #262231;padding:20px 12px;display:flex;flex-direction:column;gap:4px}
-.brand{display:flex;gap:10px;align-items:center;font-size:19px;font-weight:700;padding:0 8px 22px}
-.brand svg{width:26px;fill:#a675ff}
-button{border:0;border-radius:6px;background:#282334;color:inherit;padding:10px 14px;cursor:pointer;font-size:13px}
-button:disabled{opacity:.5}
-nav button{background:none;text-align:left;color:#9b96ac}
-nav button.on{background:#231e31;color:#fff;box-shadow:inset 3px 0 #a675ff}
-nav p{margin-top:auto;padding:8px;color:#69647a;font-size:11px}
-section{overflow:auto;min-height:0}
-.hero{height:290px;position:relative}
-.hero svg{width:100%;height:100%;display:block}
-.hero div{position:absolute;left:28px;bottom:22px}
-h1{font-size:30px}h2{font-size:15px;margin-bottom:12px}
-.muted{color:#9b96ac}
-.cards{padding:20px 28px}
-.row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.card{background:#1c1926;border:1px solid #2a2536;border-radius:8px;padding:14px}
-#settings{padding:28px;display:none;flex-direction:column;gap:22px;max-width:520px}
-label{display:flex;flex-direction:column;gap:8px}
-input{background:#1c1926;border:1px solid #2a2536;border-radius:6px;padding:10px;color:#fff}
-input[type=range]{padding:0;accent-color:#a675ff}
-footer{grid-column:1/3;background:#191621;border-top:1px solid #2a2536;display:grid;grid-template-columns:260px 1fr 220px;align-items:center;gap:24px;padding:0 20px}
-.acc{display:flex;gap:12px;align-items:center}
-.acc svg{width:40px;height:40px;border-radius:6px}
-.acc-meta{display:flex;align-items:center;gap:8px;margin-bottom:4px}
-.acc-name{font-weight:700;color:#fff;font-size:13px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acc button{background:none;padding:0;color:#a675ff;font-size:12px;margin-right:10px}
-.nick-row{display:flex;gap:6px}
-.nick-row input{width:122px;padding:5px 8px;font-size:12px}
-.nick-row button{background:#282334;color:#fff;padding:5px 10px;font-size:12px;margin-right:0}
-#bar{height:6px;background:#2a2536;border-radius:3px;margin-top:8px}
-#fill{height:100%;width:0;background:#a675ff;border-radius:3px}
-#play{background:#7c4be0;font-size:18px;font-weight:700;height:52px}
+body{width:100vw;height:100vh;display:grid;grid-template:44px 1fr/176px 1fr;background:var(--bg);color:var(--txt);overflow:hidden;user-select:none;font-size:13px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{border:0;color:inherit;cursor:pointer;font-size:13px;background:none}
+header{grid-column:1/3;display:flex;align-items:center;gap:16px;padding:0 10px 0 18px;background:var(--bg);-webkit-app-region:drag}
+header button,header .pill{-webkit-app-region:no-drag}
+.brand{display:flex;gap:9px;align-items:center;font-size:15px;font-weight:700}
+.brand svg{width:20px;height:20px;fill:none;stroke:var(--acc2);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+#hello{font-size:13px;font-weight:600}
+.sp{flex:1}
+.pill{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 10px;color:var(--mut);font-size:11.5px}
+.wb{width:30px;height:28px;border-radius:7px;color:var(--mut);display:grid;place-items:center}
+.wb:hover{background:var(--card);color:#fff}
+nav{padding:10px 12px 12px;display:flex;flex-direction:column;gap:3px}
+nav button{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--mut);text-align:left;font-size:12.5px}
+nav button:hover{background:var(--card);color:#fff}
+nav button.on{background:var(--acc);color:#fff}
+.me{margin-top:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;gap:10px;align-items:center}
+.ava{width:30px;height:30px;border-radius:8px;background:#2c2250;display:grid;place-items:center;flex:none;overflow:hidden}
+.ava svg{width:30px;height:30px}
+.me b{display:block;font-size:12.5px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me small{color:var(--mut);font-size:10.5px}
+.copy{color:#4f4a5f;font-size:10px;padding:8px 4px 0}
+main{overflow:auto;min-height:0;padding:4px 18px 18px 6px}
+main::-webkit-scrollbar{width:0}
+.page{display:none}.page.on{display:block}
+.hero{position:relative;height:284px;border-radius:14px;overflow:hidden;background:linear-gradient(120deg,#171230 0%,#2a1b5c 55%,#4b2db0 100%);border:1px solid var(--line)}
+.hero svg.art{position:absolute;right:0;top:0;height:100%;width:60%}
+.hero .txt{position:absolute;left:28px;top:30px;bottom:22px;display:flex;flex-direction:column}
+.hero h1{font-size:28px;line-height:1.15;font-weight:700}
+.hero h1 span{color:var(--acc2)}
+.hero p.s{color:#a59fbd;font-size:11.5px;margin-top:8px}
+.act{display:flex;gap:10px;margin-top:18px;align-items:center}
+#play{display:flex;align-items:center;gap:8px;background:var(--acc);border-radius:9px;padding:0 20px;height:38px;font-weight:700;font-size:13.5px}
+#play:hover{background:#8d5df0}
+#play:disabled{opacity:.55;cursor:default}
+.ver{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:9px;background:rgba(20,17,32,.8);border:1px solid #2f2a42;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:8px;margin-top:12px;background:rgba(20,17,32,.8);border:1px solid #2f2a42;border-radius:8px;padding:4px 10px 4px 8px;font-size:11px;color:var(--mut);cursor:pointer;align-self:flex-start}
+.chip .ava{width:18px;height:18px;border-radius:5px}.chip .ava svg{width:18px;height:18px}
+.chip b{color:#fff;font-weight:600}
+.prog{margin-top:auto;width:340px}
+#msg{color:#b9b3d0;font-size:11.5px}
+#bar{height:5px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:7px}
+#fill{height:100%;width:0;background:var(--acc2);border-radius:3px;transition:width .2s}
+.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-top:14px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.box h3{font-size:13.5px;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.box h3 em{margin-left:auto;font-style:normal;color:var(--mut);font-size:11px;font-weight:400}
+.news{display:flex;gap:10px;background:var(--card2);border-radius:10px;padding:8px;margin-bottom:8px;align-items:center}
+.th{width:64px;height:44px;border-radius:7px;background:linear-gradient(135deg,#3b2c6b,#7c4be0);flex:none}
+.tag{display:inline-block;background:var(--acc);border-radius:5px;padding:1px 7px;font-size:10px;font-weight:600;margin-right:6px}
+.news small{color:var(--mut);font-size:10px}
+.news p{font-size:12px;margin-top:3px}
+.news span{display:block;color:var(--mut);font-size:10.5px;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--card2);border-radius:10px;padding:10px;height:104px;display:flex;flex-direction:column;justify-content:flex-end;position:relative}
+.tile i{position:absolute;left:8px;top:8px;background:var(--acc);border-radius:5px;padding:1px 7px;font-size:10px;font-style:normal;font-weight:600}
+.tile small{color:var(--mut);font-size:10px}.tile b{font-size:12.5px}
+.page h1.t{font-size:20px;margin:14px 4px 16px}
+.form{display:flex;flex-direction:column;gap:18px;max-width:480px;padding:0 4px}
+label{display:flex;flex-direction:column;gap:8px;color:var(--mut)}
+input{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;color:#fff;font-size:13px;outline:none}
+input:focus{border-color:var(--acc)}
+input[type=range]{padding:0;accent-color:var(--acc2)}
+.row2{display:flex;gap:8px}.row2 input{flex:1}
+.btn{background:var(--acc);border-radius:8px;padding:0 16px;font-weight:600}
+.btn.g{background:var(--card2);color:var(--acc2)}
+.soon{color:var(--mut);padding:0 4px}
 </style></head><body>
+<header>
+ <div class="brand"><svg viewBox="0 0 64 64"><path d="M10 56L32 8L54 56M20 40H44"/></svg>Nebulax</div>
+ <span id="hello">Добро пожаловать!</span>
+ <div class="sp"></div>
+ <div class="pill">nebulax.pro</div>
+ <div class="pill"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="clock">00:00:00</span></div>
+ <button class="wb" id="wmin"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+ <button class="wb" id="wclose"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</header>
 <nav>
- <div class="brand"><svg viewBox="0 0 12 10"><path d="M4 0H8V1H9V3H10V5H11V7H12V10H9V7H8V5H7V4H5V5H4V7H3V10H0V7H1V5H2V3H3V1H4Z"/></svg>Nebulax</div>
- <button class="on" data-tab="home">Главная</button>
- <button data-tab="settings">Настройки</button>
- <p>Лаунчер 1.0.0</p>
+ <button class="on" data-tab="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Главная</button>
+ <button data-tab="versions"><svg class="i" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></svg>Версии</button>
+ <button data-tab="accounts"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-4 4-5 7-5s5.5 1 7 5"/></svg>Аккаунты</button>
+ <button data-tab="news"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>Новости</button>
+ <button data-tab="settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg>Настройки</button>
+ <div class="me" style="margin-top:auto"><div class="ava"><svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="#d9d0ff"/><path d="M7 40c0-18 26-18 26 0z" fill="#d9d0ff"/></svg></div><div><b id="meNick">Не вошёл</b><small>Лаунчер 1.0.0</small></div></div>
+ <div class="copy">nebulax.pro</div>
 </nav>
-<section>
- <div id="home">
+<main>
+ <div class="page on" id="home">
   <div class="hero">
-   <svg viewBox="0 0 900 290" preserveAspectRatio="xMidYMid slice"><rect width="900" height="290" fill="#241c45"/>
-    <g fill="#d9d0ff" shape-rendering="crispEdges"><path d="M70 40h3v3h-3zM180 90h2v2h-2zM260 30h3v3h-3zM390 70h2v2h-2zM470 25h3v3h-3zM560 100h2v2h-2zM620 45h3v3h-3zM830 40h2v2h-2zM865 120h3v3h-3z"/><path d="M730 50h44v44h-44z"/></g>
-    <path fill="#3b2c6b" d="M0 210h60v-30h50v-30h60v30h50v30h70v-20h60v-40h50v-30h40v30h50v40h80v-20h60v-40h70v30h60v30h90v100H0z"/>
-    <path fill="#1d1733" d="M0 250h90v-20h80v20h110v-30h70v30h140v-15h100v25h130v-35h80v20h100v45H0z"/></svg>
-   <div><h1>Nebulax 1.21.11</h1><p class="muted">Визуальный мод для Fabric</p></div>
-  </div>
-  <div class="cards"><h2>В моде</h2><div class="row">
-   <div class="card"><b>China Hat</b><p class="muted">Шляпа над персонажем</p></div>
-   <div class="card"><b>Target ESP</b><p class="muted">Подсветка цели</p></div>
-   <div class="card"><b>Погода</b><p class="muted">Снег и пепел</p></div>
-  </div></div>
- </div>
- <div id="settings">
-  <h1>Настройки</h1>
-  <label><span>Память: <b id="gb"></b> ГБ</span><input id="ram" type="range" min="2" max="12"></label>
-  <label>Путь к Java 21 (пусто = системная)<input id="java" placeholder="C:\Program Files\Java\bin\java.exe"></label>
- </div>
-</section>
-<footer>
- <div class="acc"><svg viewBox="0 0 40 40"><rect width="40" height="40" fill="#3b2c6b"/><circle cx="20" cy="15" r="7" fill="#d9d0ff"/><path d="M7 40c0-18 26-18 26 0z" fill="#d9d0ff"/></svg>
-  <div>
-   <div class="acc-meta"><span id="curNick" class="acc-name">Не вошёл</span><button id="out" hidden>Выйти</button></div>
-   <div class="nick-row">
-    <input id="nickInput" placeholder="Введи ник" maxlength="16">
-    <button id="auth">Войти</button>
+   <svg class="art" viewBox="0 0 400 262" preserveAspectRatio="xMaxYMid slice"><defs><radialGradient id="g" cx="60%" cy="45%" r="55%"><stop offset="0" stop-color="#a675ff" stop-opacity=".55"/><stop offset="1" stop-color="#a675ff" stop-opacity="0"/></radialGradient></defs><rect width="400" height="262" fill="url(#g)"/><path d="M110 236L210 40L310 236M146 170H274" fill="none" stroke="#c9b3ff" stroke-opacity=".22" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><circle cx="330" cy="60" r="3" fill="#e6dcff"/><circle cx="90" cy="50" r="2" fill="#e6dcff"/><circle cx="250" cy="24" r="2" fill="#e6dcff"/><circle cx="360" cy="150" r="2" fill="#e6dcff"/></svg>
+   <div class="txt">
+    <h1>Добро пожаловать<br>в <span>Nebulax</span></h1>
+    <p class="s">Твой путь, твой стиль, твоя игра</p>
+    <div class="act">
+     <button id="play"><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M7 4l13 8-13 8z"/></svg>Играть</button>
+     <div class="ver">Nebulax 1.21.11</div>
+    </div>
+    <div class="chip" id="chip">Никнейм: <span class="ava"><svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="#d9d0ff"/><path d="M7 40c0-18 26-18 26 0z" fill="#d9d0ff"/></svg></span><b id="chipNick">не выбран</b></div>
+    <div class="prog"><span id="msg">Готово к запуску</span><div id="bar"><div id="fill"></div></div></div>
    </div>
+  </div>
+  <div class="cols">
+   <div class="box"><h3><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>Новости<em>Показать все</em></h3>
+    <div class="news"><div class="th"></div><div><small><span class="tag">Обновление</span>12/12/2026</small><p>Новое меню и значок Nebulax</p><span>Компактный интерфейс и плоский шрифт</span></div></div>
+    <div class="news"><div class="th" style="background:linear-gradient(135deg,#1d4f6b,#4fd8e8)"></div><div><small><span class="tag">Новое</span>12/12/2026</small><p>Target ESP: новые режимы</p><span>Ghosts, Rings и Crystals</span></div></div>
+   </div>
+   <div class="box"><h3><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.5 6 6.5.5-5 4.3 1.6 6.4L12 16.8 6.4 20.2 8 13.8 3 9.5 9.5 9z"/></svg>Функции<em>В моде</em></h3>
+    <div class="grid">
+     <div class="tile"><i>Visuals</i><small>Шляпа</small><b>China Hat</b></div>
+     <div class="tile"><i>Visuals</i><small>Подсветка цели</small><b>Target ESP</b></div>
+     <div class="tile"><i>Visuals</i><small>Снег и пепел</small><b>Погода</b></div>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="page" id="versions"><h1 class="t">Версии</h1>
+  <div class="box" style="max-width:480px"><h3>Nebulax 1.21.11</h3><p class="soon">Fabric Loader, Fabric API и оптимизация ставятся автоматически при запуске.</p></div></div>
+ <div class="page" id="accounts"><h1 class="t">Аккаунты</h1>
+  <div class="form">
+   <label>Текущий ник: <b id="curNick" style="color:#fff">Не вошёл</b></label>
+   <div class="row2"><input id="nickInput" placeholder="Введи ник" maxlength="16"><button class="btn" id="auth" style="height:38px">Войти</button></div>
+   <button class="btn g" id="out" style="height:34px;width:120px" hidden>Выйти</button>
   </div></div>
- <div><span id="msg" class="muted">Готово к запуску</span><div id="bar"><div id="fill"></div></div></div>
- <button id="play">ИГРАТЬ</button>
-</footer>
+ <div class="page" id="news"><h1 class="t">Новости</h1><p class="soon">Скоро здесь появятся новости.</p></div>
+ <div class="page" id="settings"><h1 class="t">Настройки</h1>
+  <div class="form">
+   <label><span>Память: <b id="gb" style="color:#fff"></b> ГБ</span><input id="ram" type="range" min="2" max="12"></label>
+   <label>Путь к Java 21 (пусто = системная)<input id="java" placeholder="C:\Program Files\Java\bin\java.exe"></label>
+  </div></div>
+</main>
 <script>
 const $ = (id) => document.getElementById(id);
 const show = ({ current }) => {
-  $('curNick').textContent = current || 'Не вошёл';
-  $('out').hidden = !current;
-  if (current) $('nickInput').value = '';
+  const n = current || '';
+  $('curNick').textContent = n || 'Не вошёл';
+  $('meNick').textContent = n || 'Не вошёл';
+  $('chipNick').textContent = n || 'не выбран';
+  $('hello').textContent = n ? 'С возвращением, ' + n + '!' : 'Добро пожаловать!';
+  $('out').hidden = !n;
+  if (n) $('nickInput').value = '';
 };
 const fail = (e) => { $('msg').textContent = String(e.message || e).replace(/^Error invoking.*?Error: /, ''); $('play').disabled = false; };
-document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => {
-  document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
-  $('home').style.display = b.dataset.tab === 'home' ? 'block' : 'none';
-  $('settings').style.display = b.dataset.tab === 'settings' ? 'flex' : 'none';
-});
+const go = (tab) => {
+  document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
+  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', p.id === tab));
+};
+document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => go(b.dataset.tab));
+$('chip').onclick = () => go('accounts');
 $('ram').value = localStorage.ram || 4; $('java').value = localStorage.java || '';
 const save = () => { localStorage.ram = $('gb').textContent = $('ram').value; localStorage.java = $('java').value.trim(); };
 $('ram').oninput = $('java').oninput = save; save();
@@ -100,6 +162,10 @@ $('play').onclick = async () => {
   $('play').disabled = true;
   try { await api.call('play', { ram: localStorage.ram, java: localStorage.java }); } catch (e) { fail(e); }
 };
+$('wmin').onclick = () => api.call('winmin');
+$('wclose').onclick = () => api.call('winclose');
+const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('ru-RU'); };
+tick(); setInterval(tick, 1000);
 api.on(({ text, pct }) => { $('msg').textContent = text; $('fill').style.width = pct + '%'; $('play').disabled = !!pct; });
 run('restore');
 </script></body></html>
