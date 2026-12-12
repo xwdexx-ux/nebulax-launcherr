@@ -230,16 +230,16 @@ async function play({ ram, java }) {
     if (v && v.localeCompare(LOADER, undefined, { numeric: true }) > 0) loader = v;
   } catch (e) { /* offline: use the pinned version */ }
   const id = `fabric-loader-${loader}-${MC}`;
-  await download(`https://meta.fabricmc.net/v2/versions/loader/${MC}/${loader}/profile/json`,
-    path.join(root(), 'versions', id, `${id}.json`));
+  const profile = path.join(root(), 'versions', id, `${id}.json`);
+  if (!fs.existsSync(profile)) await download(`https://meta.fabricmc.net/v2/versions/loader/${MC}/${loader}/profile/json`, profile);
   const mods = path.join(root(), 'mods');
   try {
     for (const f of fs.readdirSync(mods)) {
-      if (/^opt-.*\.jar$/i.test(f)) fs.rmSync(path.join(mods, f), { force: true });
+      if (/^opt-.*\.jar$/i.test(f) || (f.startsWith('fabric-api-') && f !== `fabric-api-${FAPI}.jar`)) fs.rmSync(path.join(mods, f), { force: true });
     }
   } catch (e) { /* mods folder does not exist yet */ }
   const enc = encodeURIComponent(FAPI);
-  await download(`https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${enc}/fabric-api-${enc}.jar`,
+  if (!fs.existsSync(path.join(mods, `fabric-api-${FAPI}.jar`))) await download(`https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${enc}/fabric-api-${enc}.jar`,
     path.join(mods, `fabric-api-${FAPI}.jar`));
   await updateMod(mods);
 
@@ -247,10 +247,14 @@ async function play({ ram, java }) {
   let last = '';
   client.on('debug', (m) => { last = String(m); });
   client.on('progress', (p) => status('Скачиваю игру: ' + p.type, p.total ? p.task / p.total * 100 : 0));
-  client.on('data', () => status('Игра запущена', 100));
+  client.on('data', (d) => {
+    status('Игра запущена', 100);
+    if (/Sound engine started/.test(String(d))) win && !win.isDestroyed() && win.hide();
+  });
   client.on('close', (code) => {
     busy = false;
     status(code ? `Игра закрылась с ошибкой ${code}` : 'Готово к запуску', 0);
+    if (!code) return app.quit();
     win && !win.isDestroyed() && win.show();
   });
   const proc = await client.launch({
