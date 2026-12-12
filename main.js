@@ -6,9 +6,13 @@ const { execFile } = require('child_process');
 // репозиторий мода (должен быть публичным)
 const REPO = 'xwdexx-ux/nebulax.pro';
 const MC = '1.21.11', LOADER = '0.18.1', FAPI = '0.141.3+1.21.11';
+const TEMURIN_21_WIN_X64_ZIP =
+  'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse?project=jdk';
+
 let win, currentNick = null, busy = false;
 
 const root = () => path.join(app.getPath('appData'), '.nebulax');
+const javaDir = () => path.join(root(), 'java21');
 const accountsFile = () => path.join(app.getPath('userData'), 'accounts.json');
 const status = (text, pct) => win && !win.isDestroyed() && win.webContents.send('status', { text, pct });
 
@@ -30,13 +34,32 @@ function offlineAuth(name) {
   };
 }
 
-async function download(url, file) {
-  if (fs.existsSync(file)) return;
+async function download(url, file, onProgress) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Не удалось скачать ${path.basename(file)} (HTTP ${res.status})`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file + '.part', Buffer.from(await res.arrayBuffer()));
-  fs.renameSync(file + '.part', file);
+  const total = Number(res.headers.get('content-length') || 0);
+  const part = file + '.part';
+  fs.rmSync(part, { force: true });
+
+  if (!res.body || !total) {
+    fs.writeFileSync(part, Buffer.from(await res.arrayBuffer()));
+    fs.renameSync(part, file);
+    return;
+  }
+
+  const reader = res.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(Buffer.from(value));
+    loaded += value.length;
+    if (onProgress) onProgress(Math.min(100, (loaded / total) * 100));
+  }
+  fs.writeFileSync(part, Buffer.concat(chunks));
+  fs.renameSync(part, file);
 }
 
 function loadDb() {
@@ -105,12 +128,74 @@ function removeNick() {
   return { current: currentNick, names: db.names };
 }
 
-function checkJava(java) {
-  return new Promise((ok, fail) => execFile(java, ['-version'], (err, _, out) => {
-    const v = Number(/version "(\d+)/.exec(out || '')?.[1]);
-    if (err || !(v >= 21)) fail(new Error('Нужна Java 21. Установи её или укажи путь к java.exe'));
-    else ok();
-  }));
+function probeJava(java) {
+  return new Promise((resolve) => {
+    if (!java || !fs.existsSync(java) && java !== 'java') return resolve(false);
+    execFile(java, ['-version'], (err, stdout, stderr) => {
+      if (err) return resolve(false);
+      const out = `${stdout || ''}\n${stderr || ''}`;
+      const v = Number(/version "(\d+)/.exec(out)?.[1]);
+      resolve(v >= 21);
+    });
+  });
+}
+
+function findJavaExe(dir) {
+  if (!fs.existsSync(dir)) return null;
+  const stack = [dir];
+  while (stack.length) {
+    const cur = stack.pop();
+    for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
+      const full = path.join(cur, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (entry.name.toLowerCase() === 'java.exe' && full.includes(`${path.sep}bin${path.sep}`)) {
+        return full;
+      }
+    }
+  }
+  return null;
+}
+
+function extractZipWin(zipPath, destDir) {
+  return new Promise((resolve, reject) => {
+    fs.mkdirSync(destDir, { recursive: true });
+    const psCmd = `Expand-Archive -LiteralPath '${zipPath.replace(/'/g, "''")}' -DestinationPath '${destDir.replace(/'/g, "''")}' -Force`;
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psCmd], (err) => {
+      if (err) reject(new Error('Не удалось распаковать Java 21: ' + err.message));
+      else resolve();
+    });
+  });
+}
+
+async function ensureJava21(customJava) {
+  if (customJava) {
+    if (await probeJava(customJava)) return customJava;
+    throw new Error('По указанному пути нет рабочей Java 21');
+  }
+
+  if (await probeJava('java')) return 'java';
+
+  const bundledExe = findJavaExe(javaDir());
+  if (bundledExe && await probeJava(bundledExe)) return bundledExe;
+
+  if (process.platform !== 'win32') {
+    throw new Error('Нужна Java 21. Установи её в системе или укажи путь к java');
+  }
+
+  status('Скачиваю Java 21...', 0);
+  const zipPath = path.join(root(), 'java21.zip');
+  await download(TEMURIN_21_WIN_X64_ZIP, zipPath, (pct) => status('Скачиваю Java 21...', pct));
+
+  status('Распаковываю Java 21...', 100);
+  fs.rmSync(javaDir(), { recursive: true, force: true });
+  await extractZipWin(zipPath, javaDir());
+  fs.rmSync(zipPath, { force: true });
+
+  const exe = findJavaExe(javaDir());
+  if (!exe || !(await probeJava(exe))) {
+    throw new Error('Не удалось настроить Java 21 автоматически');
+  }
+  return exe;
 }
 
 async function updateMod(mods) {
@@ -135,8 +220,7 @@ async function updateMod(mods) {
 
 async function play({ ram, java }) {
   if (!currentNick) throw new Error('Сначала введи ник');
-  const javaPath = java || 'java';
-  await checkJava(javaPath);
+  const javaPath = await ensureJava21(java);
   status('Ставлю Fabric', 0);
   const id = `fabric-loader-${LOADER}-${MC}`;
   await download(`https://meta.fabricmc.net/v2/versions/loader/${MC}/${LOADER}/profile/json`,
