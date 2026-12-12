@@ -5,7 +5,7 @@ const { execFile } = require('child_process');
 
 // репозиторий мода (должен быть публичным)
 const REPO = 'xwdexx-ux/nebulax.pro';
-const MC = '1.21.11', LOADER = '0.18.1', FAPI = '0.141.3+1.21.11';
+const MC = '1.21.11', LOADER = '0.20.1', FAPI = '0.141.3+1.21.11';
 const TEMURIN_21_WIN_X64_ZIP =
   'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse?project=jdk';
 
@@ -222,8 +222,15 @@ async function play({ ram, java }) {
   if (!currentNick) throw new Error('Сначала введи ник');
   const javaPath = await ensureJava21(java);
   status('Ставлю Fabric', 0);
-  const id = `fabric-loader-${LOADER}-${MC}`;
-  await download(`https://meta.fabricmc.net/v2/versions/loader/${MC}/${LOADER}/profile/json`,
+  let loader = LOADER;
+  try {
+    const r = await fetch(`https://meta.fabricmc.net/v2/versions/loader/${MC}`);
+    const list = await r.json();
+    const v = list.map((x) => x.loader).find((l) => l.stable)?.version;
+    if (v && v.localeCompare(LOADER, undefined, { numeric: true }) > 0) loader = v;
+  } catch (e) { /* offline: use the pinned version */ }
+  const id = `fabric-loader-${loader}-${MC}`;
+  await download(`https://meta.fabricmc.net/v2/versions/loader/${MC}/${loader}/profile/json`,
     path.join(root(), 'versions', id, `${id}.json`));
   const mods = path.join(root(), 'mods');
   const enc = encodeURIComponent(FAPI);
