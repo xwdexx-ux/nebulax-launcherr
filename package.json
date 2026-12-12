@@ -1,7 +1,7 @@
 {
   "name": "nebulax-launcher",
   "version": "1.0.0",
-  "main": "main.js",
+  "main": "boot.js",
   "scripts": { "start": "electron .", "dist": "electron-builder --win portable" },
   "dependencies": { "minecraft-launcher-core": "^3.18.2" },
   "devDependencies": { "electron": "^37.0.0", "electron-builder": "^26.0.0" },

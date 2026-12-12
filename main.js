@@ -290,6 +290,6 @@ app.whenReady().then(() => {
     backgroundColor: '#120F1C',
     webPreferences: { preload: path.join(__dirname, 'preload.js') }
   });
-  win.loadFile('index.html');
+  win.loadFile(path.join(__dirname, 'index.html'));
 });
 app.on('window-all-closed', () => app.quit());
