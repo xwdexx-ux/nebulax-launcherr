@@ -138,10 +138,12 @@ nav button{transition:padding .25s,background-color .25s,color .25s,transform .2
    <div class="row2"><input id="nickInput" placeholder="Введи ник" maxlength="16"><button class="btn" id="auth" style="height:38px">Войти</button></div>
    <button class="btn g" id="out" style="height:34px;width:120px" hidden>Выйти</button>
   </div></div>
- <div class="page" id="news"><h1 class="t">Новости</h1><p class="soon">Скоро здесь появятся новости.</p></div>
+ <div class="page" id="news"><h1 class="t">Новости</h1><div class="form"><label><b style="color:#fff">Обновление визуалов</b><span>Шрифт Rubik, переключатель аккаунтов в главном меню, новые анимированные фоны и ватермарка.</span></label>
+   <label><b style="color:#fff">HUD и эффекты</b><span>Target HUD, зелья, кулдауны, предикты и сезонные эффекты в Custom Weather.</span></label></div></div>
  <div class="page" id="settings"><h1 class="t">Настройки</h1>
   <div class="form">
-   <label><span>Память: <b id="gb" style="color:#fff"></b> ГБ</span><input id="ram" type="range" min="2" max="12"></label>
+   <label><span>Память: <b id="gb" style="color:#fff"></b> ГБ</span><input id="ram" type="range" min="2" max="12" style="accent-color:#b79cff;width:100%;height:28px;padding:0"></label>
+    <div class="row2"><button class="btn g" style="height:36px;flex:1" onclick="ram.value=2;ram.oninput()">2 ГБ</button><button class="btn g" style="height:36px;flex:1" onclick="ram.value=4;ram.oninput()">4 ГБ</button><button class="btn g" style="height:36px;flex:1" onclick="ram.value=6;ram.oninput()">6 ГБ</button><button class="btn g" style="height:36px;flex:1" onclick="ram.value=8;ram.oninput()">8 ГБ</button></div>
    <label>Путь к Java 21 (пусто = системная)<input id="java" placeholder="C:\Program Files\Java\bin\java.exe"></label>
   </div></div>
 </main>
