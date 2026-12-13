@@ -1,32 +1,13 @@
 {
   "name": "nebulax-launcher",
-  "version": "2.0.0",
-  "description": "Nebulax Client Launcher",
-  "main": "main.js",
-  "scripts": {
-    "start": "electron .",
-    "build": "electron-builder"
-  },
-  "dependencies": {
-    "electron-updater": "^6.3.0"
-  },
-  "devDependencies": {
-    "electron": "^32.0.0",
-    "electron-builder": "^25.0.0"
-  },
+  "version": "1.0.0",
+  "main": "boot.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win portable" },
+  "dependencies": { "minecraft-launcher-core": "^3.18.2" },
+  "devDependencies": { "electron": "^37.0.0", "electron-builder": "^26.0.0" },
   "build": {
-    "appId": "com.nebulax.launcher",
-    "productName": "Nebulax Launcher",
-    "files": [
-      "*.js",
-      "*.html",
-      "*.css",
-      "*.ttf",
-      "assets/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": "nsis"
-    }
+    "appId": "nebulax.launcher",
+    "productName": "Nebulax",
+    "files": ["*.js", "*.html", "*.ttf", "package.json"]
   }
 }
