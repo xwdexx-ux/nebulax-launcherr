@@ -4,8 +4,8 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFile } = require('child_process');
 const os = require('os');
 
-// репозиторий мода (должен быть публичным). Переименуешь репозиторий на GitHub в delvia - поменяй и эту строку.
-const REPO = 'xwdexx-ux/nebulax.pro';
+// репозиторий мода (должен быть публичным). Переименуешь репозиторий на GitHub - поменяй и эту строку.
+const REPO = 'xwdexx-ux/delvia.sun';
 // версии, доступные в лаунчере (первая - по умолчанию)
 const VERSIONS = ['1.21.11', '1.21.8', '1.21.4'];
 const LOADER = '0.20.1';
