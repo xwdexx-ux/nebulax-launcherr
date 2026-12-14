@@ -1,20 +1,38 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const { Client } = require('minecraft-launcher-core');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFile } = require('child_process');
+const os = require('os');
 
-// репозиторий мода (должен быть публичным)
+// репозиторий мода (должен быть публичным). Переименуешь репозиторий на GitHub в delvia - поменяй и эту строку.
 const REPO = 'xwdexx-ux/nebulax.pro';
-const MC = '1.21.11', LOADER = '0.20.1', FAPI = '0.141.3+1.21.11';
+// версии, доступные в лаунчере (первая - по умолчанию)
+const VERSIONS = ['1.21.11', '1.21.8', '1.21.4'];
+const LOADER = '0.20.1';
+const FAPI_PINNED = { '1.21.11': '0.141.3+1.21.11' };
 const TEMURIN_21_WIN_X64_ZIP =
   'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse?project=jdk';
 
-let win, currentNick = null, busy = false;
+let win, currentNick = null, busy = false, lastStatus = '';
 
-const root = () => path.join(app.getPath('appData'), '.nebulax');
+const root = () => path.join(app.getPath('appData'), '.delvia');
+const instanceDir = (mc) => path.join(root(), 'instances', mc);
+const validMc = (v) => (VERSIONS.includes(v) ? v : VERSIONS[0]);
+// одна папка старого лаунчера переезжает целиком, чтобы не качать Java и игру заново
+try {
+  const old = path.join(app.getPath('appData'), '.nebulax');
+  if (!fs.existsSync(root()) && fs.existsSync(old)) fs.renameSync(old, root());
+} catch (e) { /* не вышло - просто начнём с чистой папки */ }
 const javaDir = () => path.join(root(), 'java21');
 const accountsFile = () => path.join(app.getPath('userData'), 'accounts.json');
-const status = (text, pct) => win && !win.isDestroyed() && win.webContents.send('status', { text, pct });
+const status = (text, pct) => {
+  if (!win || win.isDestroyed()) return;
+  pct = Math.max(0, Math.min(100, Number(pct) || 0));
+  const key = text + '|' + Math.round(pct);
+  if (key === lastStatus) return;          // не засыпаем интерфейс одинаковыми сообщениями
+  lastStatus = key;
+  win.webContents.send('status', { text, pct });
+};
 
 function offlineUuid(name) {
   const md5 = crypto.createHash('md5').update(`OfflinePlayer:${name}`, 'utf8').digest();
@@ -198,28 +216,60 @@ async function ensureJava21(customJava) {
   return exe;
 }
 
-async function updateMod(mods) {
+// ищем jar клиента именно под выбранную версию игры (имя вида delvia-1.0.0+1.21.8.jar)
+function pickAsset(assets, mc) {
+  const jars = assets.filter((a) => a.name.endsWith('.jar') && !a.name.includes('sources'));
+  return jars.find((a) => a.name.includes('+' + mc)) || null;
+}
+
+async function releaseAssets() {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'delvia-launcher' } });
+  if (!res.ok) throw new Error(`GitHub ответил ${res.status}`);
+  return (await res.json()).assets || [];
+}
+
+// возвращает true, если клиент Delvia для этой версии установлен
+async function updateMod(mc, mods) {
   status('Проверяю обновления', 0);
-  const jar = path.join(mods, 'nebulax.jar'), mark = path.join(root(), 'nebulax.version');
+  // старый клиент под прежним именем конфликтует с новым - убираем
+  for (const f of ['nebulax.jar', 'nebulax.jar.new']) fs.rmSync(path.join(mods, f), { force: true });
+  const jar = path.join(mods, 'delvia.jar'), mark = path.join(mods, 'delvia.version');
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
-    if (!res.ok) throw new Error(`GitHub ответил ${res.status}`);
-    const asset = (await res.json()).assets.find((a) => a.name.endsWith('.jar') && !a.name.includes('sources'));
-    if (!asset) throw new Error('В релизе нет jar');
-    if (fs.existsSync(jar) && fs.existsSync(mark) && fs.readFileSync(mark, 'utf8') === String(asset.id)) return;
-    status('Скачиваю обновление мода', 0);
+    const asset = pickAsset(await releaseAssets(), mc);
+    if (!asset) {
+      fs.rmSync(jar, { force: true });
+      return false;
+    }
+    if (fs.existsSync(jar) && fs.existsSync(mark) && fs.readFileSync(mark, 'utf8') === String(asset.id)) return true;
+    status('Скачиваю обновление клиента', 0);
     const fresh = jar + '.new';
     fs.rmSync(fresh, { force: true });
-    await download(asset.browser_download_url, fresh);
+    await download(asset.browser_download_url, fresh, (p) => status('Скачиваю обновление клиента', p));
     fs.renameSync(fresh, jar);
     fs.writeFileSync(mark, String(asset.id));
+    return true;
   } catch (e) {
-    if (!fs.existsSync(jar)) throw new Error('Не удалось скачать мод: ' + e.message);
+    if (!fs.existsSync(jar)) throw new Error('Не удалось скачать клиент: ' + e.message);
+    return true;
   }
 }
 
-async function play({ ram, java }) {
+// Fabric API под нужную версию игры: закреплённая или самая свежая из maven
+async function fabricApiVersion(mc) {
+  try {
+    const res = await fetch('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml');
+    const xml = await res.text();
+    const all = [...xml.matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]).filter((v) => v.endsWith('+' + mc));
+    if (all.length) return all[all.length - 1];
+  } catch (e) { /* офлайн */ }
+  return FAPI_PINNED[mc] || null;
+}
+
+async function play({ ram, java, version }) {
   if (!currentNick) throw new Error('Сначала введи ник');
+  const MC = validMc(version);
+  const maxRam = Math.max(2, Math.floor(os.totalmem() / 1024 ** 3) - 1);
+  const gb = Math.max(2, Math.min(maxRam, Math.round(Number(ram)) || 4));
   const javaPath = await ensureJava21(java);
   status('Ставлю Fabric', 0);
   let loader = LOADER;
@@ -232,23 +282,30 @@ async function play({ ram, java }) {
   const id = `fabric-loader-${loader}-${MC}`;
   const profile = path.join(root(), 'versions', id, `${id}.json`);
   if (!fs.existsSync(profile)) await download(`https://meta.fabricmc.net/v2/versions/loader/${MC}/${loader}/profile/json`, profile);
-  const mods = path.join(root(), 'mods');
+
+  // у каждой версии своя папка игры: моды одной версии не попадают в другую
+  const inst = instanceDir(MC), mods = path.join(inst, 'mods');
+  fs.mkdirSync(mods, { recursive: true });
+  const fapi = await fabricApiVersion(MC);
   try {
     for (const f of fs.readdirSync(mods)) {
-      if (/^opt-.*\.jar$/i.test(f) || (f.startsWith('fabric-api-') && f !== `fabric-api-${FAPI}.jar`)) fs.rmSync(path.join(mods, f), { force: true });
+      if (/^opt-.*\.jar$/i.test(f) || (f.startsWith('fabric-api-') && fapi && f !== `fabric-api-${fapi}.jar`)) fs.rmSync(path.join(mods, f), { force: true });
     }
-  } catch (e) { /* mods folder does not exist yet */ }
-  const enc = encodeURIComponent(FAPI);
-  if (!fs.existsSync(path.join(mods, `fabric-api-${FAPI}.jar`))) await download(`https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${enc}/fabric-api-${enc}.jar`,
-    path.join(mods, `fabric-api-${FAPI}.jar`));
-  await updateMod(mods);
+  } catch (e) { /* ignore */ }
+  if (fapi) {
+    const enc = encodeURIComponent(fapi);
+    const target = path.join(mods, `fabric-api-${fapi}.jar`);
+    if (!fs.existsSync(target)) await download(`https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${enc}/fabric-api-${enc}.jar`, target);
+  }
+  const hasClient = await updateMod(MC, mods);
+  if (!hasClient) status(`Клиент Delvia для ${MC} ещё не собран - запускаю чистый Fabric`, 0);
 
   const client = new Client();
-  let last = '';
+  let last = '', started = false;
   client.on('debug', (m) => { last = String(m); });
   client.on('progress', (p) => status('Скачиваю игру: ' + p.type, p.total ? p.task / p.total * 100 : 0));
   client.on('data', (d) => {
-    status('Игра запущена', 100);
+    if (!started) { started = true; status('Игра запущена', 100); }
     if (/Sound engine started/.test(String(d))) win && !win.isDestroyed() && win.hide();
   });
   client.on('close', (code) => {
@@ -262,9 +319,24 @@ async function play({ ram, java }) {
     root: root(),
     javaPath,
     version: { number: MC, type: 'release', custom: id },
-    memory: { max: `${ram}G`, min: '1G' }
+    memory: { max: `${gb}G`, min: '1G' },
+    overrides: { gameDirectory: inst }
   });
   if (!proc) throw new Error('Запуск не удался: ' + last);
+}
+
+// какие версии есть и для каких уже собран клиент Delvia
+async function versionsInfo() {
+  let assets = null;
+  try { assets = await releaseAssets(); } catch (e) { /* офлайн */ }
+  return VERSIONS.map((v) => ({ id: v, client: assets ? !!pickAsset(assets, v) : null }));
+}
+
+function openFolder(kind, version) {
+  const mc = validMc(version);
+  const dir = kind === 'root' ? root() : kind === 'mods' ? path.join(instanceDir(mc), 'mods') : instanceDir(mc);
+  fs.mkdirSync(dir, { recursive: true });
+  return shell.openPath(dir).then((err) => { if (err) throw new Error('Не удалось открыть папку: ' + err); return dir; });
 }
 
 ipcMain.handle('restore', restore);
@@ -273,6 +345,9 @@ ipcMain.handle('login', (_, nick) => addNick(nick));
 ipcMain.handle('logout', removeNick);
 ipcMain.handle('winmin', () => win && win.minimize());
 ipcMain.handle('winclose', () => win && win.close());
+ipcMain.handle('versions', versionsInfo);
+ipcMain.handle('openfolder', (_, o) => openFolder(o && o.kind, o && o.version));
+ipcMain.handle('sysram', () => Math.max(2, Math.floor(os.totalmem() / 1024 ** 3) - 1));
 ipcMain.handle('play', async (_, opts) => {
   if (busy) return;
   busy = true;
@@ -287,9 +362,11 @@ app.whenReady().then(() => {
     resizable: false,
     frame: false,
     autoHideMenuBar: true,
-    backgroundColor: '#120F1C',
+    backgroundColor: '#0d0a14',
+    title: 'Delvia',
     webPreferences: { preload: path.join(__dirname, 'preload.js') }
   });
   win.loadFile(path.join(__dirname, 'index.html'));
+  win.on('closed', () => { win = null; });
 });
 app.on('window-all-closed', () => app.quit());
