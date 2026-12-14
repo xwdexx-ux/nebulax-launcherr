@@ -21,4 +21,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${{ github.run_number }}" dist/*.exe --title "Nebulax Launcher ${{ github.run_number }}" --notes "Лаунчер для Windows" --latest=false
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          gh release create "l${{ github.run_number }}" dist/*.exe --title "Delvia Launcher ${VER}" --notes "Лаунчер Delvia ${VER} для Windows" --latest=false
