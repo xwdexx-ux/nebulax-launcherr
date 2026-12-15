@@ -23,4 +23,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VER=$(node -p "require('./package.json').version")
-          gh release create "l${{ github.run_number }}" dist/*.exe --title "Delvia Launcher ${VER}" --notes "Лаунчер Delvia ${VER} для Windows" --latest=false
+          # постоянная ссылка: https://github.com/${{ github.repository }}/releases/download/launcher/Delvia.exe
+          gh release delete launcher --cleanup-tag --yes || true
+          gh release create launcher dist/Delvia.exe --title "Delvia Launcher ${VER}" --notes "Лаунчер Delvia ${VER} для Windows" --latest=false
