@@ -422,6 +422,16 @@ async function site(a) {
     // ник сайта становится игровым, если подходит для Minecraft
     if (/^[a-zA-Z0-9_]{3,16}$/.test(d.user.nick)) addNick(d.user.nick);
   }
+  if (a.action === 'inv') {
+    const { token } = loadSite();
+    if (!token) return { login: true };
+    if (a.id) await web('cos', { token, id: a.id });
+    const c = await web('cos', { token });
+    // картинки берём из страницы сайта
+    const html = await (await fetch(siteUrl())).text();
+    const tex = Object.fromEntries([...html.matchAll(/'(#[0-9a-f]{6})':'(data:image\/png;base64,[^']+)'/g)].map((x) => [x[1], x[2]]));
+    return { list: c.own.map((id) => ({ id, name: c.items[id].n, img: tex[c.items[id].c.a], on: c.on.includes(id), sale: c.sale.includes(id) })) };
+  }
   const { token } = loadSite();
   if (a.action === 'save' && token) {
     const { user } = await web('me', { token });
