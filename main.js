@@ -316,6 +316,7 @@ async function play({ ram, java, version }) {
   });
   const proc = await client.launch({
     authorization: offlineAuth(currentNick),
+    customArgs: siteUrl() ? [`-Ddelvia.site=${siteUrl()}`] : [], // чтобы игра знала, откуда брать косметику
     root: root(),
     javaPath,
     version: { number: MC, type: 'release', custom: id },
@@ -374,6 +375,68 @@ ipcMain.handle('play', async (_, opts) => {
   busy = true;
   try { await play(opts); } catch (e) { busy = false; throw e; }
 });
+
+// ---- аккаунт сайта: один профиль и на сайте, и в лаунчере ----
+const SITE = ''; // сюда впиши адрес сайта, например https://имя.onrender.com
+const siteFile = () => path.join(app.getPath('userData'), 'site.json');
+const loadSite = () => { try { return JSON.parse(fs.readFileSync(siteFile(), 'utf8')); } catch { return {}; } };
+const saveSite = (s) => { fs.mkdirSync(path.dirname(siteFile()), { recursive: true }); fs.writeFileSync(siteFile(), JSON.stringify(s)); };
+const siteUrl = () => SITE || loadSite().url || '';
+const SITE_ERR = { wrong: 'Неверный ник или пароль.', banned: 'Этот аккаунт заблокирован.', slow: 'Слишком много попыток, подожди минуту.', bad: 'Проверь введённые данные.' };
+
+async function web(action, body) {
+  let res;
+  try {
+    // бесплатный Render засыпает, первый ответ может идти почти минуту
+    res = await fetch(`${siteUrl()}/api/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(70000) });
+  } catch { throw new Error('Нет связи с сайтом.'); }
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) throw Object.assign(new Error(SITE_ERR[data && data.error] || 'Сайт не отвечает, проверь адрес.'), { code: data && data.error });
+  return data;
+}
+
+async function siteState() {
+  const { token } = loadSite();
+  if (!token) return { url: siteUrl(), fixed: !!SITE, user: null };
+  try {
+    const { user } = await web('me', { token });
+    const acc = await web('account', { token });
+    return { url: siteUrl(), user, balance: acc.balance, role: acc.owner ? 'Владелец' : acc.op ? 'Админ' : 'Игрок' };
+  } catch (e) {
+    if (e.code !== 'wrong') throw e;
+    saveSite({ url: loadSite().url });
+    return { url: siteUrl(), fixed: !!SITE, user: null };
+  }
+}
+
+async function site(a) {
+  if (a.action === 'login') {
+    if (!SITE) {
+      const url = String(a.url || '').trim().replace(/\/+$/, '');
+      // пароль уходит только по https
+      if (!/^https:\/\/[\w.-]+(:\d+)?$/.test(url)) throw new Error('Адрес сайта должен начинаться с https://');
+      saveSite({ url });
+    }
+    const d = await web('login', { nick: String(a.nick || '').trim(), pass: String(a.pass || '') });
+    saveSite({ url: loadSite().url, token: d.token });
+    // ник сайта становится игровым, если подходит для Minecraft
+    if (/^[a-zA-Z0-9_]{3,16}$/.test(d.user.nick)) addNick(d.user.nick);
+  }
+  const { token } = loadSite();
+  if (a.action === 'save' && token) {
+    const { user } = await web('me', { token });
+    const { name, bio, color, avatar } = { ...user, ...a.patch };
+    await web('profile', { token, name, bio, color, avatar });
+  }
+  if (a.action === 'logout' && token) {
+    await web('logout', { token }).catch(() => {});
+    saveSite({ url: loadSite().url });
+  }
+  if (a.action === 'open') return shell.openExternal(siteUrl());
+  return siteState();
+}
+// ошибку возвращаем полем, чтобы текст дошёл до окна без служебных приписок
+ipcMain.handle('site', (_, a) => site(a).catch((e) => ({ error: e.message })));
 
 app.whenReady().then(() => {
   win = new BrowserWindow({
