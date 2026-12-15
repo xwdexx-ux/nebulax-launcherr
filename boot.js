@@ -1,7 +1,7 @@
 // Starts the launcher from the newest files of the GitHub repository
 const { app } = require('electron');
 const fs = require('fs'), path = require('path'), Module = require('module');
-const FILES = ['main.js', 'preload.js', 'index.html', 'opensans.ttf'];
+const FILES = ['main.js', 'preload.js', 'index.html', 'opensans.ttf', 'icon.png'];
 
 async function get(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) });

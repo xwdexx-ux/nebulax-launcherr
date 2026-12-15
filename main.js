@@ -332,9 +332,30 @@ async function versionsInfo() {
   return VERSIONS.map((v) => ({ id: v, client: assets ? !!pickAsset(assets, v) : null }));
 }
 
+const PACK_FORMAT = { '1.21.11': 75, '1.21.8': 64, '1.21.4': 46 };
+
+// папка текстур-паков с готовой заготовкой: осталось положить свои картинки в assets/minecraft/textures
+function ensurePacks(mc) {
+  const dir = path.join(instanceDir(mc), 'resourcepacks');
+  fs.mkdirSync(dir, { recursive: true });
+  const starter = path.join(dir, 'Мой текстур-пак');
+  try {
+    if (!fs.readdirSync(dir).length) {
+      fs.mkdirSync(path.join(starter, 'assets', 'minecraft', 'textures', 'block'), { recursive: true });
+      fs.mkdirSync(path.join(starter, 'assets', 'minecraft', 'textures', 'item'), { recursive: true });
+      fs.writeFileSync(path.join(starter, 'pack.mcmeta'), JSON.stringify({
+        pack: { pack_format: PACK_FORMAT[mc] || 75, description: 'Мой текстур-пак для Delvia' }
+      }, null, 2), 'utf8');
+      fs.writeFileSync(path.join(starter, 'README.txt'),
+        'Клади PNG в assets/minecraft/textures/block (блоки) и /item (предметы).\nИмя файла = имя оригинальной текстуры, например stone.png.\nВ игре: Настройки > Наборы ресурсов.', 'utf8');
+    }
+  } catch (e) { /* пустая папка тоже подойдёт */ }
+  return dir;
+}
+
 function openFolder(kind, version) {
   const mc = validMc(version);
-  const dir = kind === 'root' ? root() : kind === 'mods' ? path.join(instanceDir(mc), 'mods') : instanceDir(mc);
+  const dir = kind === 'root' ? root() : kind === 'mods' ? path.join(instanceDir(mc), 'mods') : kind === 'packs' ? ensurePacks(mc) : instanceDir(mc);
   fs.mkdirSync(dir, { recursive: true });
   return shell.openPath(dir).then((err) => { if (err) throw new Error('Не удалось открыть папку: ' + err); return dir; });
 }
@@ -356,14 +377,15 @@ ipcMain.handle('play', async (_, opts) => {
 
 app.whenReady().then(() => {
   win = new BrowserWindow({
-    width: 1000,
-    height: 640,
+    width: 860,
+    height: 540,
     useContentSize: true,
     resizable: false,
     frame: false,
     autoHideMenuBar: true,
     backgroundColor: '#0d0a14',
     title: 'Delvia',
+    icon: ['icon.png', 'icon.ico'].map((f) => path.join(__dirname, f)).find((f) => fs.existsSync(f)),
     webPreferences: { preload: path.join(__dirname, 'preload.js') }
   });
   win.loadFile(path.join(__dirname, 'index.html'));
