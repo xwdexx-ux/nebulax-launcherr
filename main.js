@@ -377,7 +377,7 @@ ipcMain.handle('play', async (_, opts) => {
 });
 
 // ---- аккаунт сайта: один профиль и на сайте, и в лаунчере ----
-const SITE = ''; // сюда впиши адрес сайта, например https://имя.onrender.com
+const SITE = 'https://delviavisuals.onrender.com'; // адрес сайта
 const siteFile = () => path.join(app.getPath('userData'), 'site.json');
 const loadSite = () => { try { return JSON.parse(fs.readFileSync(siteFile(), 'utf8')); } catch { return {}; } };
 const saveSite = (s) => { fs.mkdirSync(path.dirname(siteFile()), { recursive: true }); fs.writeFileSync(siteFile(), JSON.stringify(s)); };
