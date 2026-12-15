@@ -266,6 +266,8 @@ async function fabricApiVersion(mc) {
 }
 
 async function play({ ram, java, version }) {
+  const siteNick = loadSite().nick;
+  if (loadSite().token && /^[a-zA-Z0-9_]{3,16}$/.test(siteNick || '')) { try { addNick(siteNick); } catch (e) { /* оставляем текущий */ } }
   if (!currentNick) throw new Error('Сначала введи ник');
   const MC = validMc(version);
   const maxRam = Math.max(2, Math.floor(os.totalmem() / 1024 ** 3) - 1);
@@ -401,7 +403,7 @@ async function siteState() {
   try {
     const { user } = await web('me', { token });
     const acc = await web('account', { token });
-    return { url: siteUrl(), user, balance: acc.balance, role: acc.owner ? 'Владелец' : acc.op ? 'Админ' : 'Игрок' };
+    return { url: siteUrl(), user, balance: acc.balance, wait: Number(acc.wait) || 0, role: acc.owner ? 'Владелец' : acc.op ? 'Админ' : 'Игрок' };
   } catch (e) {
     if (e.code !== 'wrong') throw e;
     saveSite({ url: loadSite().url });
@@ -418,7 +420,7 @@ async function site(a) {
       saveSite({ url });
     }
     const d = await web('login', { nick: String(a.nick || '').trim(), pass: String(a.pass || '') });
-    saveSite({ url: loadSite().url, token: d.token });
+    saveSite({ url: loadSite().url, token: d.token, nick: d.user.nick });
     // ник сайта становится игровым, если подходит для Minecraft
     if (/^[a-zA-Z0-9_]{3,16}$/.test(d.user.nick)) addNick(d.user.nick);
   }
@@ -442,7 +444,7 @@ async function site(a) {
     await web('logout', { token }).catch(() => {});
     saveSite({ url: loadSite().url });
   }
-  if (a.action === 'open') return shell.openExternal(siteUrl());
+  if (a.action === 'open') return shell.openExternal(siteUrl() + (/^#[\w-]{1,30}$/.test(a.hash || '') ? '/' + a.hash : ''));
   return siteState();
 }
 // ошибку возвращаем полем, чтобы текст дошёл до окна без служебных приписок
