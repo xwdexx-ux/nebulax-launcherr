@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, nativeImage } = require('electron');
 const { Client } = require('minecraft-launcher-core');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFile } = require('child_process');
@@ -265,6 +265,21 @@ async function fabricApiVersion(mc) {
   return FAPI_PINNED[mc] || null;
 }
 
+
+// Аватарка аккаунта сайта для игры: мод показывает config/delvia_avatar.png в меню (правый Shift)
+async function syncAvatar(inst) {
+  const file = path.join(inst, 'config', 'delvia_avatar.png');
+  try {
+    const st = await Promise.race([siteState(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 8000))]);  // спящий сайт не задерживает запуск
+    const av = st.user && st.user.avatar;
+    const img = av && /^data:image\//.test(av) ? nativeImage.createFromDataURL(av) : null;
+    if (img && !img.isEmpty()) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, img.resize({ width: 64, height: 64, quality: 'best' }).toPNG());
+    } else if (fs.existsSync(file)) fs.unlinkSync(file);   // вышел или аватарки нет
+  } catch (e) { /* сайт спит или нет сети: оставляем прошлую аватарку */ }
+}
+
 async function play({ ram, java, version }) {
   const siteNick = loadSite().nick;
   if (loadSite().token && /^[a-zA-Z0-9_]{3,16}$/.test(siteNick || '')) { try { addNick(siteNick); } catch (e) { /* оставляем текущий */ } }
@@ -287,6 +302,7 @@ async function play({ ram, java, version }) {
 
   // у каждой версии своя папка игры: моды одной версии не попадают в другую
   const inst = instanceDir(MC), mods = path.join(inst, 'mods');
+  await syncAvatar(inst);
   fs.mkdirSync(mods, { recursive: true });
   const fapi = await fabricApiVersion(MC);
   try {
@@ -451,6 +467,8 @@ async function site(a) {
 ipcMain.handle('site', (_, a) => site(a).catch((e) => ({ error: e.message })));
 
 app.whenReady().then(() => {
+  // будим сайт заранее: на бесплатном хостинге он засыпает, а к входу в аккаунт уже будет готов
+  if (siteUrl()) fetch(siteUrl() + '/api/stats').catch(() => {});
   win = new BrowserWindow({
     width: 860,
     height: 540,
