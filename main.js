@@ -1,10 +1,14 @@
 const { app, BrowserWindow, ipcMain, shell, nativeImage } = require('electron');
-const { Client } = require('minecraft-launcher-core');
+// тяжёлая библиотека запуска подгружается только при нажатии «Играть», чтобы окно открывалось быстрее
+let LauncherClient;
+const getClient = () => (LauncherClient = LauncherClient || require('minecraft-launcher-core').Client);
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFile } = require('child_process');
 const os = require('os');
 
 // репозиторий мода (должен быть публичным). Переименуешь репозиторий на GitHub - поменяй и эту строку.
+// во сколько раз увеличен весь интерфейс лаунчера (окно растёт вместе с ним)
+const UI_SCALE = 1.3;
 const REPO = 'xwdexx-ux/delvia.sun';
 // версии, доступные в лаунчере (первая - по умолчанию)
 const VERSIONS = ['1.21.11', '1.21.8', '1.21.4'];
@@ -318,7 +322,7 @@ async function play({ ram, java, version }) {
   const hasClient = await updateMod(MC, mods);
   if (!hasClient) status(`Клиент Delvia для ${MC} ещё не собран - запускаю чистый Fabric`, 0);
 
-  const client = new Client();
+  const client = new (getClient())();
   let last = '', started = false;
   client.on('debug', (m) => { last = String(m); });
   client.on('progress', (p) => status('Скачиваю игру: ' + p.type, p.total ? p.task / p.total * 100 : 0));
@@ -326,11 +330,18 @@ async function play({ ram, java, version }) {
     if (!started) { started = true; status('Игра запущена', 100); }
     if (/Sound engine started/.test(String(d))) win && !win.isDestroyed() && win.hide();
   });
+  const t0 = Date.now();
   client.on('close', (code) => {
     busy = false;
     status(code ? `Игра закрылась с ошибкой ${code}` : 'Готово к запуску', 0);
     if (!code) return app.quit();
     win && !win.isDestroyed() && win.show();
+    // открываем отчёт о краше, чтобы было видно причину
+    try {
+      const dir = path.join(inst, 'crash-reports');
+      const report = fs.readdirSync(dir).map((n) => path.join(dir, n)).filter((f) => fs.statSync(f).mtimeMs >= t0).sort().pop();
+      if (report) require('electron').shell.showItemInFolder(report);
+    } catch (e) { /* no report */ }
   });
   const proc = await client.launch({
     authorization: offlineAuth(currentNick),
@@ -470,18 +481,36 @@ app.whenReady().then(() => {
   // будим сайт заранее: на бесплатном хостинге он засыпает, а к входу в аккаунт уже будет готов
   if (siteUrl()) fetch(siteUrl() + '/api/stats').catch(() => {});
   win = new BrowserWindow({
-    width: 860,
-    height: 540,
+    width: Math.round(860 * UI_SCALE),
+    height: Math.round(540 * UI_SCALE),
     useContentSize: true,
     resizable: false,
     frame: false,
     autoHideMenuBar: true,
     backgroundColor: '#0d0a14',
+    show: false,
     title: 'Delvia',
     icon: ['icon.png', 'icon.ico'].map((f) => path.join(__dirname, f)).find((f) => fs.existsSync(f)),
-    webPreferences: { preload: path.join(__dirname, 'preload.js') }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false, zoomFactor: UI_SCALE }
   });
   win.loadFile(path.join(__dirname, 'index.html'));
+  // окно показываем, когда страница уже нарисована (без белой вспышки); запасной таймер на случай сбоя
+  win.once('ready-to-show', () => win && win.show());
+  setTimeout(() => win && !win.isVisible() && win.show(), 2500);
   win.on('closed', () => { win = null; });
+});
+// онлайн на сайте: пока открыт лаунчер (и пока идёт игра), раз в 30 секунд отмечаемся
+const pingId = () => {
+  const f = path.join(app.getPath('userData'), 'visitor');
+  try { return fs.readFileSync(f, 'utf8'); } catch (e) {
+    const id = require('crypto').randomBytes(8).toString('hex');
+    try { fs.writeFileSync(f, id); } catch (err) { /* ignore */ }
+    return id;
+  }
+};
+app.whenReady().then(() => {
+  const id = pingId(), ping = () => siteUrl() && fetch(`${siteUrl()}/api/stats?id=${id}`).catch(() => {});
+  ping();
+  setInterval(ping, 30000);
 });
 app.on('window-all-closed', () => app.quit());

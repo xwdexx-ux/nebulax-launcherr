@@ -1,15 +1,20 @@
-// Starts the launcher from the newest files of the GitHub repository
+// Starts the launcher at once. The newest files from GitHub are downloaded in the background
+// and used on the next start, so a slow connection never delays opening the window.
 const { app } = require('electron');
 const fs = require('fs'), path = require('path'), Module = require('module');
 const FILES = ['main.js', 'preload.js', 'index.html', 'opensans.ttf', 'icon.png'];
+const dir = path.join(app.getPath('userData'), 'app');
+
+// cache of compiled code: the next starts load the scripts faster
+try { require('module').enableCompileCache(path.join(app.getPath('userData'), 'cc')); } catch (e) { /* older runtime */ }
 
 async function get(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
   return res;
 }
 
-async function update(dir) {
+async function update() {
   const repo = require('./repo.js'); // written by the build workflow
   const { sha } = await (await get(`https://api.github.com/repos/${repo}/commits/HEAD`)).json();
   const mark = path.join(dir, 'sha');
@@ -19,20 +24,19 @@ async function update(dir) {
     Buffer.from(await (await get(`https://raw.githubusercontent.com/${repo}/${sha}/${f}`)).arrayBuffer())));
   fs.mkdirSync(dir, { recursive: true });
   fs.rmSync(mark, { force: true });
-  FILES.forEach((f, i) => fs.writeFileSync(path.join(dir, f), data[i]));
+  // write to a temporary name and rename, so a running launcher never reads a half-written file
+  FILES.forEach((f, i) => { const t = path.join(dir, f + '.tmp'); fs.writeFileSync(t, data[i]); fs.renameSync(t, path.join(dir, f)); });
   fs.writeFileSync(mark, sha);
 }
 
-(async () => {
-  const dir = path.join(app.getPath('userData'), 'app');
-  try { await update(dir); } catch (e) { console.log('No update:', e.message); }
-  // lets downloaded code find the libraries packed inside the exe
-  process.env.NODE_PATH = path.join(__dirname, 'node_modules');
-  Module._initPaths();
-  try {
-    if (!fs.existsSync(path.join(dir, 'sha'))) throw new Error('nothing downloaded');
-    require(path.join(dir, 'main.js'));
-  } catch (e) {
-    require('./main.js'); // the copy built into the exe
-  }
-})();
+// lets downloaded code find the libraries packed inside the exe
+process.env.NODE_PATH = path.join(__dirname, 'node_modules');
+Module._initPaths();
+try {
+  if (!fs.existsSync(path.join(dir, 'sha'))) throw new Error('nothing downloaded');
+  require(path.join(dir, 'main.js'));
+} catch (e) {
+  require('./main.js'); // the copy built into the exe
+}
+
+app.whenReady().then(() => setTimeout(() => update().catch((e) => console.log('No update:', e.message)), 4000));

@@ -4,7 +4,7 @@
   "main": "boot.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win nsis"
   },
   "dependencies": {
     "minecraft-launcher-core": "^3.18.2"
@@ -26,7 +26,19 @@
     ],
     "win": {
       "icon": "icon.ico",
-      "target": "portable"
-    }
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "electronLanguages": [
+      "en-US",
+      "ru"
+    ]
   }
 }
