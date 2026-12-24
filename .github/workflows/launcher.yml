@@ -2,6 +2,7 @@ name: launcher
 on:
   push:
     branches: [main, master]
+    paths-ignore: ['update.zip']
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,7 +17,7 @@ jobs:
       - name: Remember the repository for auto-update
         shell: bash
         run: echo "module.exports = '$GITHUB_REPOSITORY';" > repo.js
-      - run: npx electron-builder --win portable --publish never
+      - run: npx electron-builder --win nsis --publish never
       - name: Release
         shell: bash
         env:

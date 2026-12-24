@@ -1,0 +1,44 @@
+# Закинь update.zip в корень репозитория: файлы из архива сами заменят старые, а сборка (если она есть) запустится сама.
+name: apply-update
+on:
+  push:
+    paths: ['update.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency: apply-update
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Распаковать update.zip
+        run: |
+          set -e
+          test -f update.zip || { echo "update.zip не найден"; exit 0; }
+          rm -rf _upd && mkdir _upd
+          # файлы workflows через бота менять нельзя, поэтому их пропускаем
+          unzip -o update.zip -d _upd
+          rm -rf _upd/.github/workflows _upd/*/.github/workflows
+          # если архив запакован вместе с папкой, заходим в неё
+          if [ "$(ls -A _upd | wc -l)" = "1" ] && [ -d "_upd/$(ls -A _upd)" ] && [ "$(ls -A _upd)" != "src" ] && [ "$(ls -A _upd)" != ".github" ]; then
+            cp -a "_upd/$(ls -A _upd)/." .
+          else
+            cp -a _upd/. .
+          fi
+          rm -rf _upd update.zip
+      - name: Сохранить изменения
+        run: |
+          git config user.name "update-bot"
+          git config user.email "update-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Обновление из update.zip" || echo "Изменений нет"
+          git push
+      - name: Запустить сборку (если в репозитории есть build.yml или launcher.yml)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for w in build.yml launcher.yml; do
+            if [ -f ".github/workflows/$w" ]; then gh workflow run "$w" --ref "${{ github.ref_name }}"; fi
+          done
