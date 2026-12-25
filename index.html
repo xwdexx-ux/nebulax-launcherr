@@ -284,7 +284,6 @@ api.on(({ text, pct }) => {
 });
 run('restore');
 // ---- падающие звёзды: много мелких точек, летят вбок по диагонали ----
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('sky'), g = cv.getContext('2d');
 const COLS = ['200,255,244', '150,240,225', '90,225,205', '230,255,250'];
 const slope = 1.15;                       // dx / dy: падают скорее вбок, чем вниз
@@ -317,7 +316,7 @@ const draw = (now) => {
     g.fillStyle = `rgba(${s.c},${a})`;
     g.beginPath(); g.arc(x, y, s.r, 0, 7); g.fill();
   }
-  if (!still) requestAnimationFrame(draw);
+  requestAnimationFrame(draw);
 };
 requestAnimationFrame(draw);
 </script><script>
