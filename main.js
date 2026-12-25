@@ -483,19 +483,29 @@ app.whenReady().then(() => {
   win = new BrowserWindow({
     width: Math.round(860 * UI_SCALE),
     height: Math.round(540 * UI_SCALE),
+    minWidth: 860,
+    minHeight: 540,
     useContentSize: true,
-    resizable: false,
+    resizable: true,
     frame: false,
     autoHideMenuBar: true,
     backgroundColor: '#0d0a14',
     show: false,
     title: 'Delvia',
     icon: ['icon.png', 'icon.ico'].map((f) => path.join(__dirname, f)).find((f) => fs.existsSync(f)),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false, zoomFactor: UI_SCALE }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false }
   });
   win.loadFile(path.join(__dirname, 'index.html'));
   // окно показываем, когда страница уже нарисована (без белой вспышки); запасной таймер на случай сбоя
-  win.once('ready-to-show', () => win && win.show());
+  // на весь экран: окно разворачивается, а интерфейс растягивается по размеру окна
+  const fit = () => {
+    if (!win || win.isDestroyed()) return;
+    const [w, h] = win.getContentSize();
+    win.webContents.setZoomFactor(Math.max(1, Math.min(2.6, Math.min(w / 860, h / 540))));
+  };
+  ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach((e) => win.on(e, fit));
+  win.webContents.on('did-finish-load', fit);
+  win.once('ready-to-show', () => { if (win) { win.maximize(); fit(); win.show(); } });
   setTimeout(() => win && !win.isVisible() && win.show(), 2500);
   win.on('closed', () => { win = null; });
 });
