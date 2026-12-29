@@ -523,4 +523,5 @@ app.whenReady().then(() => {
   ping();
   setInterval(ping, 30000);
 });
+ipcMain.handle('relaunch', () => { app.relaunch(); app.exit(0); });
 app.on('window-all-closed', () => app.quit());

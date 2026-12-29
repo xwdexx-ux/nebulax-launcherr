@@ -131,6 +131,7 @@ nav button.on svg{color:#042a22}
 .chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:5px 12px 5px 8px}
 .pa{border-radius:9px}#pm{border-radius:16px}#pm .big{border-radius:12px}#pm .it{border-radius:10px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#upd{position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:12px;background:#0f2a26f2;border:1px solid #2dd4bf66;color:#e8f3f0;font-size:11px;box-shadow:0 8px 30px #0008}#upd[hidden]{display:none}#upd button{border:0;border-radius:8px;padding:5px 12px;background:#2dd4bf;color:#04110e;font:inherit;font-weight:700;cursor:pointer}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <radialGradient id="gBall" cx="50%" cy="50%" r="60%" fx="42%" fy="38%"><stop offset="0" stop-color="#d2fffd"/><stop offset=".5" stop-color="#6efff2"/><stop offset="1" stop-color="#2dd4bf"/></radialGradient>
@@ -210,6 +211,7 @@ nav button.on svg{color:#042a22}
    <label>Папки<div class="folders"><button class="btn g" style="height:32px" data-open="instance">Папка клиента</button><button class="btn g" style="height:32px" data-open="mods">Моды</button><button class="btn g" style="height:32px" data-open="packs">Текстур-паки</button><button class="btn g" style="height:32px" data-open="root">Данные лаунчера</button></div></label>
   </div></div>
 </main>
+<div id="upd" hidden><span id="updt">Обновление готово</span><button id="updb">Перезапустить сейчас</button></div>
 <script>
 if (!window.api) {
   window.api = { call: async () => ({ current: null }), on: () => {} };
@@ -430,5 +432,19 @@ $('gift').onclick = () => { if (giftIn) window.api.call('site', { action: 'open'
 setInterval(paintGift, 30000);
 setInterval(async () => { if (giftIn) { try { const r = await window.api.call('site', {}); if (r && r.user) siteShow(r); } catch (e) {} } }, 120000);
 paintGift();
+
+// обновление скачалось в фоне: пишем об этом и сами перезапускаем лаунчер, когда игра не запущена
+if (window.api && window.api.onUpdate) window.api.onUpdate(() => {
+  const box = $('upd'), txt = $('updt'); let n = 6;
+  box.hidden = false;
+  $('updb').onclick = () => window.api.call('relaunch');
+  const tick = () => {
+    if ($('play').disabled) { txt.textContent = 'Обновление готово, лаунчер перезапустится после игры'; return setTimeout(tick, 3000); }
+    if (--n <= 0) return window.api.call('relaunch');
+    txt.textContent = 'Обновление готово, перезапуск через ' + n + '…';
+    setTimeout(tick, 1000);
+  };
+  tick();
+});
 </script>
 </body></html>
