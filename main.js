@@ -285,6 +285,7 @@ async function syncAvatar(inst) {
 }
 
 async function play({ ram, java, version }) {
+  const opts = { ram, java, version };
   const siteNick = loadSite().nick;
   if (loadSite().token && /^[a-zA-Z0-9_]{3,16}$/.test(siteNick || '')) { try { addNick(siteNick); } catch (e) { /* оставляем текущий */ } }
   if (!currentNick) throw new Error('Сначала введи ник');
@@ -331,7 +332,18 @@ async function play({ ram, java, version }) {
     if (/Sound engine started/.test(String(d))) win && !win.isDestroyed() && win.hide();
   });
   const t0 = Date.now();
+  // файл-сигнал для игры: «вышла новая версия»; флаг перезапуска создаёт сама игра по кнопке «Restart now»
+  const updFile = path.join(inst, 'delvia-update.txt'), flag = path.join(inst, 'delvia-restart.flag');
+  fs.rmSync(updFile, { force: true }); fs.rmSync(flag, { force: true });
+  let watch;
   client.on('close', (code) => {
+    clearInterval(watch);
+    if (fs.existsSync(flag)) {
+      fs.rmSync(flag, { force: true }); fs.rmSync(updFile, { force: true });
+      busy = true; status('Перезапускаю игру с обновлением…', 5);
+      play(opts).catch((e) => { busy = false; status('Ошибка: ' + e.message, 0); win && !win.isDestroyed() && win.show(); });
+      return;
+    }
     busy = false;
     status(code ? `Игра закрылась с ошибкой ${code}` : 'Готово к запуску', 0);
     if (!code) return app.quit();
@@ -343,6 +355,13 @@ async function play({ ram, java, version }) {
       if (report) require('electron').shell.showItemInFolder(report);
     } catch (e) { /* no report */ }
   });
+  // пока идёт игра, раз в 3 минуты смотрим, не вышел ли новый мод
+  watch = setInterval(async () => {
+    try {
+      const asset = pickAsset(await releaseAssets(), MC), mk = path.join(mods, 'delvia.version');
+      if (asset && fs.existsSync(mk) && fs.readFileSync(mk, 'utf8') !== String(asset.id)) fs.writeFileSync(updFile, String(asset.id));
+    } catch (e) { /* нет сети */ }
+  }, 3 * 60 * 1000);
   const proc = await client.launch({
     authorization: offlineAuth(currentNick),
     customArgs: siteUrl() ? [`-Ddelvia.site=${siteUrl()}`] : [], // чтобы игра знала, откуда брать косметику
